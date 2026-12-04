@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,13 +44,25 @@ import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InsightsScreen(viewModel: InsightsViewModel) {
+fun InsightsScreen(viewModel: InsightsViewModel, onOpenAssistant: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val delta = state.thisMonth - state.lastMonth
     val maxBar = state.thisMonth.coerceAtLeast(0.0).coerceAtLeast(state.lastMonth.coerceAtLeast(0.0)).coerceAtLeast(1.0)
     val maxCategory = (state.byCategory.maxOfOrNull { it.total } ?: 1.0).coerceAtLeast(1.0)
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Insights") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Insights") },
+                actions = {
+                    TextButton(onClick = onOpenAssistant) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(" Ask AI")
+                    }
+                }
+            )
+        }
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

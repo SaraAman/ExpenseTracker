@@ -36,6 +36,15 @@ class ExpenseRepository(
         return expenseDao.observeCategorySpend(range.first, range.second)
     }
 
+    /** The current currency symbol, for one-off reads outside a Flow. */
+    val currentCurrency: String get() = _currency.value
+
+    suspend fun categorySpend(range: Pair<Long, Long>): List<CategorySpend> =
+        expenseDao.getCategorySpend(range.first, range.second)
+
+    suspend fun expensesBetween(range: Pair<Long, Long>): List<ExpenseWithCategory> =
+        expenseDao.getBetween(range.first, range.second)
+
     suspend fun getExpense(id: Long): ExpenseWithCategory? = expenseDao.getById(id)
 
     suspend fun addExpense(expense: ExpenseEntity) {
@@ -120,26 +129,15 @@ class ExpenseRepository(
     companion object {
         private const val KEY_CURRENCY = "currency"
 
-        fun currentMonthRange(): Pair<Long, Long> {
-            val start = Calendar.getInstance().apply {
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val end = Calendar.getInstance().apply {
-                timeInMillis = start.timeInMillis
-                add(Calendar.MONTH, 1)
-                add(Calendar.MILLISECOND, -1)
-            }
-            return start.timeInMillis to end.timeInMillis
-        }
+        fun currentMonthRange(): Pair<Long, Long> = monthRange(0)
 
-        fun lastMonthRange(): Pair<Long, Long> {
+        fun lastMonthRange(): Pair<Long, Long> = monthRange(-1)
+
+        /** First and last millisecond of the month [offset] months from now (0 = this month, -1 = last month). */
+        fun monthRange(offset: Int): Pair<Long, Long> {
             val start = Calendar.getInstance().apply {
                 set(Calendar.DAY_OF_MONTH, 1)
-                add(Calendar.MONTH, -1)
+                add(Calendar.MONTH, offset)
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)

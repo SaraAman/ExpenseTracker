@@ -1,0 +1,11 @@
+## Copy these lines into local.properties (git-ignored) and fill them in. Leave n8n.baseUrl empty to use the offline mock AI.
+## Android Studio also writes sdk.dir into local.properties; keep that line.
+
+# Base URL of your n8n instance, with trailing slash. The app calls the PRODUCTION webhook paths (/webhook/, not /webhook-test/).
+# Emulator -> n8n running on your Mac:  http://10.0.2.2:5678/
+# Real phone on the same Wi-Fi:         http://<your Mac's LAN IP>:5678/
+n8n.baseUrl=
+
+# Value of the "Expense Tracker Webhook Key" credential in n8n (header X-Webhook-Key).
+# It ships inside the APK, so treat it as a speed bump, not a secret.
+n8n.webhookKey=

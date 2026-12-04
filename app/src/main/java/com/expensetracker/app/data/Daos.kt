@@ -58,6 +58,22 @@ interface ExpenseDao {
     )
     fun observeCategorySpend(start: Long, end: Long): Flow<List<CategorySpend>>
 
+    @Query(
+        """
+        SELECT c.id AS categoryId, c.name AS name, c.emoji AS emoji, c.color AS color,
+               c.monthlyBudget AS monthlyBudget, IFNULL(SUM(e.amount), 0) AS total
+        FROM categories c
+        LEFT JOIN expenses e ON e.categoryId = c.id AND e.dateMillis BETWEEN :start AND :end
+        GROUP BY c.id
+        ORDER BY total DESC
+        """
+    )
+    suspend fun getCategorySpend(start: Long, end: Long): List<CategorySpend>
+
+    @Transaction
+    @Query("SELECT * FROM expenses WHERE dateMillis BETWEEN :start AND :end ORDER BY dateMillis DESC")
+    suspend fun getBetween(start: Long, end: Long): List<ExpenseWithCategory>
+
     @Query("SELECT IFNULL(SUM(amount), 0) FROM expenses WHERE dateMillis BETWEEN :start AND :end")
     fun observeTotalBetween(start: Long, end: Long): Flow<Double>
 

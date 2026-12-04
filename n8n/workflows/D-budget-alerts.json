@@ -1,0 +1,245 @@
+{
+  "name": "Expense Tracker - D - Budget Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "expense-tracker/budget-alert",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "9586ec3a-388d-480d-aa7f-0a4efa5c9a97",
+      "name": "Alert Webhook",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME",
+          "name": "Expense Tracker Webhook Key"
+        }
+      },
+      "webhookId": "07a139c3-d1f4-43da-ad40-cbd5aa3e7a35"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fail = (statusCode, code, message) => [{ json: { ok: false, statusCode, body: { success: false, data: null, error: { code, message } } } }];\nconst str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');\nconst num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : NaN));\nconst money = (v) => Math.round(num(v) * 100) / 100;\nconst esc = (s) => String(s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst EMAIL_RE = /^[^\\s@<>()\"',;]+@[^\\s@<>()\"',;]+\\.[^\\s@<>()\"',;]{2,}$/;\n// Optional allow-list so a leaked webhook key can't turn n8n into a mail relay. Comma-separated.\nlet allowed = [];\ntry { allowed = String($env.EXPENSE_ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean); } catch (e) {}\nconst fmt = (currency, v) => currency + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n\nconst b = $('Alert Webhook').first().json.body || {};\nconst errs = [];\nconst alertId = str(b.alertId, 100);\nif (!alertId) errs.push('alertId is required');\nconst to = str(b.email, 254);\nif (!EMAIL_RE.test(to)) errs.push('email is invalid');\nelse if (allowed.length && !allowed.includes(to.toLowerCase())) return fail(403, 'FORBIDDEN', 'This email address is not allowed to receive alerts.');\nconst level = b.level === 'warning' || b.level === 'exceeded' ? b.level : null;\nif (!level) errs.push('level must be warning or exceeded');\nconst category = str(b.category, 40);\nif (!category) errs.push('category is required');\nconst emoji = str(b.emoji, 8);\nconst currency = str(b.currency, 5) || '$';\nconst monthLabel = str(b.monthLabel, 30);\nconst spent = money(b.spent);\nconst budget = money(b.budget);\nif (!(spent >= 0)) errs.push('spent must be a number >= 0');\nif (!(budget > 0)) errs.push('budget must be a number > 0');\nif (errs.length) return fail(400, 'VALIDATION_ERROR', errs.join('; '));\n\n// The app already sends each alert once; this catches retries and double taps.\n// Static data only persists for production (active-workflow) executions.\nconst store = $getWorkflowStaticData('global');\nconst sent = Array.isArray(store.sentAlerts) ? store.sentAlerts : [];\nconst key = `${to.toLowerCase()}|${alertId}`;\nif (sent.includes(key)) {\n  return [{ json: { ok: false, statusCode: 200, body: { success: true, data: { status: 'duplicate' }, error: null } } }];\n}\n\nconst pct = Math.round(spent / budget * 100);\nconst left = budget - spent;\nconst headline = level === 'exceeded'\n  ? `${emoji} ${category} is over budget`\n  : `${emoji} ${category} is at ${pct}% of its budget`;\nconst detail = level === 'exceeded'\n  ? `You have spent ${fmt(currency, spent)} of your ${fmt(currency, budget)} ${category} budget${monthLabel ? ' for ' + monthLabel : ''}: ${fmt(currency, -left)} over.`\n  : `You have spent ${fmt(currency, spent)} of your ${fmt(currency, budget)} ${category} budget${monthLabel ? ' for ' + monthLabel : ''}. ${fmt(currency, left)} left.`;\nconst color = level === 'exceeded' ? '#dc2626' : '#d97706';\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#111\">\n<h2 style=\"color:${color}\">${esc(headline.trim())}</h2>\n<p>${esc(detail)}</p>\n<div style=\"background:#eee;border-radius:6px;height:12px;width:100%\"><div style=\"background:${color};border-radius:6px;height:12px;width:${Math.min(pct, 100)}%\"></div></div>\n<p style=\"color:#888;font-size:12px;margin-top:24px\">Sent by Expense Tracker via n8n.</p></div>`;\nreturn [{ json: { ok: true, key, to, subject: `Budget alert: ${headline.trim()}`, html } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "id": "e9b4fef1-6f8d-420f-8c28-7ddab6ea44d5",
+      "name": "Validate & Build Email"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8e4b9388-ad98-4ef3-bc23-7e09ab2120cd",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "id": "ff5f9a00-4810-48ff-9fbf-240dd3b86c25",
+      "name": "Request OK?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ],
+      "id": "a2f9d4e4-7f7b-4551-827e-6e6e0e2d5811",
+      "name": "Respond Error"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.EXPENSE_FROM_EMAIL }}",
+        "toEmail": "={{ $('Validate & Build Email').first().json.to }}",
+        "subject": "={{ $('Validate & Build Email').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $('Validate & Build Email').first().json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        200
+      ],
+      "id": "817d6b9d-9900-4ed0-adbb-f5c331cf01da",
+      "name": "Send Alert Email",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_ME",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst sent = Array.isArray(store.sentAlerts) ? store.sentAlerts : [];\nsent.push($('Validate & Build Email').first().json.key);\nstore.sentAlerts = sent.slice(-2000);\nreturn [{ json: { ok: true } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        120
+      ],
+      "id": "2d94ff65-97c9-4ca3-b2e6-d6d94e9f5e2e",
+      "name": "Remember Alert"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, data: { status: 'sent' }, error: null } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        120
+      ],
+      "id": "46814d2f-21c4-4741-81c8-65b37910368b",
+      "name": "Respond Sent"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, data: null, error: { code: 'EMAIL_FAILED', message: 'The alert email could not be sent.' } } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        300
+      ],
+      "id": "6dcfea31-e3ea-4689-9e4f-a9c39e93b014",
+      "name": "Respond Email Failed"
+    }
+  ],
+  "connections": {
+    "Alert Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build Email": {
+      "main": [
+        [
+          {
+            "node": "Request OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request OK?": {
+      "main": [
+        [
+          {
+            "node": "Send Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert Email": {
+      "main": [
+        [
+          {
+            "node": "Remember Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Email Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

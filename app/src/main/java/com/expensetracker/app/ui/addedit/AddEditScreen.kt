@@ -14,7 +14,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -69,6 +79,14 @@ fun AddEditScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (!state.isEdit) {
+                QuickAddCard(
+                    state = state,
+                    onText = viewModel::onAiText,
+                    onFill = viewModel::fillWithAi,
+                    onCancel = viewModel::cancelAi,
+                )
+            }
             OutlinedTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitle,
@@ -130,6 +148,56 @@ fun AddEditScreen(
             }
             Button(onClick = viewModel::save, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.isEdit) "Save changes" else "Add expense")
+            }
+        }
+    }
+}
+
+/** Workflow A: type a sentence, the AI fills in the form below. */
+@Composable
+private fun QuickAddCard(
+    state: AddEditUiState,
+    onText: (String) -> Unit,
+    onFill: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    if (state.aiIsMock) "  Quick add (offline demo)" else "  Quick add with AI",
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+            OutlinedTextField(
+                value = state.aiText,
+                onValueChange = onText,
+                placeholder = { Text("e.g. Lunch at Subway 12.50 yesterday") },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.aiBusy,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onFill() })
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.aiBusy) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Reading…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onCancel) { Text("Cancel") }
+                } else {
+                    Button(onClick = onFill, enabled = state.aiText.isNotBlank()) { Text("Fill in") }
+                }
+            }
+            state.aiMessage?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.aiIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
         }
     }

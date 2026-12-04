@@ -29,6 +29,7 @@ import androidx.navigation.navArgument
 import com.expensetracker.app.ExpenseTrackerApp
 import com.expensetracker.app.ui.addedit.AddEditScreen
 import com.expensetracker.app.ui.addedit.AddEditViewModel
+import com.expensetracker.app.ui.assistant.AssistantScreen
 import com.expensetracker.app.ui.categories.CategoriesScreen
 import com.expensetracker.app.ui.categories.CategoriesViewModel
 import com.expensetracker.app.ui.dashboard.DashboardScreen
@@ -107,7 +108,16 @@ fun AppNav(app: ExpenseTrackerApp) {
                 )
             }
             composable("insights") {
-                InsightsScreen(viewModel = viewModel(factory = factory))
+                InsightsScreen(
+                    viewModel = viewModel(factory = factory),
+                    onOpenAssistant = { navController.navigate("assistant") }
+                )
+            }
+            composable("assistant") {
+                AssistantScreen(
+                    viewModel = viewModel(factory = factory),
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("settings") {
                 SettingsScreen(
